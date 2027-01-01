@@ -5,5 +5,11 @@
   "compatibility_date": "2027-01-01",
   "workers_dev": true,
   "observability": { "enabled": true },
-  "ai": { "binding": "AI" }
+  "ai": { "binding": "AI" },
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "d97c3ed2833746eb863a3a41c9a6b435"
+    }
+  ]
 }
