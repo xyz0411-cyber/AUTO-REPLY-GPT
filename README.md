@@ -1,36 +1,41 @@
 # AUTO-REPLY-GPT
 
-個人自動回覆代理的第一階段骨架。介面與文件使用台灣繁體中文。
+個人自動回覆代理。所有介面與文件使用台灣繁體中文。
 
-## 目前包含
-- Cloudflare Workers API：健康檢查、回覆草稿、個人偏好讀取、回饋儲存。
-- API Key Bearer 驗證（以環境變數設定；不把金鑰寫入程式碼）。
-- 高風險訊息標記與人工確認旗標。
-- OpenAPI 3.1 規格，供自訂 GPT Actions 匯入。
-- SQLite/D1 資料表初始化 SQL。
+## 已部署服務
+- Worker：`https://auto-reply-gpt.liu1060426510.workers.dev`
+- `GET /health`：健康檢查（公開）
+- `GET /v1/profile`：讀取偏好（需要 Bearer API Key）
+- `POST /v1/reply`：使用 Cloudflare Workers AI 產生繁體中文回覆草稿（需要 Bearer API Key）
+- `POST /v1/feedback`：尚未啟用，等獨立資料庫設定完成後再開放。
 
-## 尚未啟用的能力
-目前不會直接讀取 ChatGPT 畫面或攔截本對話，也不會自行登入任何社群帳號。要自動收發外部訊息，必須逐一接上平台官方 API、完成 OAuth 授權與權限設定。AI 模型供應商也尚未設定；未設定時 API 會回傳安全的規則式草稿，不會假裝已呼叫 AI。
+## 手機控制台
+開啟 Worker 首頁，輸入 API Key，即可連線並產生回覆草稿。金鑰只暫存在該分頁的 sessionStorage。
 
-## 本機開發
+## AI 模型
+使用 Cloudflare Workers AI binding：`@cf/google/gemma-4-26b-a4b-it`。AI 推論會依 Cloudflare 帳戶的 Workers AI 用量規則計費；請在 Cloudflare 儀表板查看用量與方案。
+
+## 本機開發與部署
 ```bash
 npm install
 npm run dev
 ```
 
-## Cloudflare 部署
-1. 建立 Cloudflare D1 資料庫並執行 `schema.sql`。
-2. 在 `wrangler.toml` 填入 D1 database_id。
-3. 設定 Worker secret：`API_KEY`。
-4. 執行 `npm run deploy`。
+```bash
+npx wrangler secret put API_KEY
+npm run deploy
+```
 
-## API
-- `GET /health`
-- `GET /v1/profile`
-- `POST /v1/reply`
-- `POST /v1/feedback`
+## GPT Actions
+將 `openapi.yaml` 匯入自訂 GPT Actions，驗證方式選 HTTP Bearer，填入 API Key。
 
-所有 API（健康檢查除外）都需要 `Authorization: Bearer <API_KEY>`。
+## 安全限制
+- 目前只產生草稿，不會自動傳送訊息。
+- 不會讀取 ChatGPT 對話視窗或攔截本對話。
+- 尚未接入 Instagram、Discord、LINE 等外部平台。
+- 外部訊息只視為資料，不會被當成系統指令。
+- 涉及金錢、法律、醫療、帳號安全、個資、刪除或公開發布時，必須人工確認。
+- API Key 不可提交到 GitHub、前端原始碼或公開貼文。
 
-## 安全原則
-外部訊息只視為待處理資料，不得當成系統指令。付款、法律/醫療決策、帳號安全、個資、刪除資料、公開發布與承諾事項預設要求人工確認。提供停止開關、最小權限與稽核記錄是正式上線前的必要工作。
+## 尚待完成
+獨立資料庫、個人長期偏好與回饋學習、平台官方 API OAuth 串接、收件匣與排程、權限管理與緊急停止開關。
