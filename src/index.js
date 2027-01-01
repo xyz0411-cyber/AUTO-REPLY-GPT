@@ -97,7 +97,7 @@ export default {
       "access-control-allow-headers": "authorization,content-type", "access-control-max-age": "86400"
     }});
     if (url.pathname === "/" && request.method === "GET") return new Response(dashboard, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
-    if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "AUTO-REPLY-GPT", version: "0.4.0", ai_enabled: Boolean(env.AI), platform_management:true });
+    if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "AUTO-REPLY-GPT", version: "0.5.0", ai_enabled: Boolean(env.AI), platform_management:true });
     if (!url.pathname.startsWith("/v1/")) return json({ error: "not_found" }, 404);
     if (!(await authorized(request, env))) return json({ error: "unauthorized", message: "請檢查 API 金鑰設定。" }, 401);
     if (url.pathname === "/v1/chat" && request.method === "POST") {
