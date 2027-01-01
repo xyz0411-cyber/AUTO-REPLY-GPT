@@ -7,7 +7,10 @@
 - 健康檢查：<https://auto-reply-gpt.liu1060426510.workers.dev/health>
 - GitHub：<https://github.com/xyz0411-cyber/AUTO-REPLY-GPT>
 
-## 平台獨立管理（v0.3.0）
+## GPT 內建聊天助理（v0.5.0）
+控制台提供 GPT 式聊天介面，透過 Cloudflare Workers AI 回覆。對話只在目前頁面記憶體暫存，重新整理即清除，不會儲存或外傳。API：`POST /v1/chat`。此功能不會讀取 ChatGPT App 的其他對話。
+
+## 平台獨立管理（v0.5.0）
 每個平台有獨立設定與開關，共用 AI 核心：
 - Instagram：Meta Instagram Messaging API（待 OAuth、權限審查與 webhook）
 - Discord：Discord Bot API（待建立 Bot 與邀請授權）
@@ -17,6 +20,7 @@
 - Telegram：Telegram Bot API（預留 Bot webhook）
 
 API：
+- `POST /v1/chat`：內建 GPT 聊天助理，處理本次請求及最近對話內容，不儲存聊天紀錄、不會外傳。
 - `GET /v1/platforms`：讀取平台清單、個別狀態及自動化偏好。
 - `POST /v1/platforms/{platform}/settings`：設定單一平台的啟用意願。
 - `GET /v1/profile`、`POST /v1/profile`：個人回覆偏好。
