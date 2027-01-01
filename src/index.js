@@ -102,8 +102,9 @@ export default {
       }));
       return json({ platforms, policy: { normal_messages:"自動回覆意願；完成平台授權及正式啟用後才會傳送", high_risk_messages:"人工確認", global_send_enabled:false }, storage_enabled:Boolean(env.KV) });
     }
-    const platformMatch = url.pathname.match(/^\\/v1\\/platforms\\/([a-z]+)\\/settings$/);
-    if (platformMatch && request.method === "POST") {
+    const platformSegments = url.pathname.split("/");
+    const platformId = platformSegments[3];
+    if (platformSegments.length === 5 && platformSegments[1] === "v1" && platformSegments[2] === "platforms" && platformSegments[4] === "settings" && request.method === "POST") {
       if (!env.KV) return json({ error:"storage_unavailable" },503);
       const id = platformId;
       if (!PLATFORM_CATALOG.some((p) => p.id === id)) return json({ error:"unknown_platform" },404);
