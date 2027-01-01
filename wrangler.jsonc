@@ -2,14 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "auto-reply-gpt",
   "main": "src/index.js",
-  "compatibility_date": "2026-12-31",
+  "compatibility_date": "2027-01-01",
   "workers_dev": true,
   "observability": { "enabled": true },
-  "secrets": { "required": ["API_KEY"] },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "auto-reply-gpt-db"
-    }
-  ]
+  "ai": { "binding": "AI" }
 }
