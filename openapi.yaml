@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AUTO-REPLY-GPT
-  version: 0.4.0
+  version: 0.5.0
   description: >
     私人 GPT 回覆助理後端。讓自訂 GPT 讀取個人回覆偏好、查看平台設定，
     並依使用者提供的對話內容產生繁體中文回覆草稿。
@@ -153,6 +153,45 @@ paths:
                     type: string
         "404":
           description: 不支援的平台
+  /v1/chat:
+    post:
+      operationId: chatWithAssistant
+      summary: 與 AUTO-REPLY-GPT 內建助理聊天
+      description: >
+        直接在 AUTO-REPLY-GPT 控制台內使用 AI 聊天。僅處理本次請求提供的訊息與最近對話內容；
+        不會讀取 ChatGPT App 其他聊天，不會儲存聊天紀錄，也不會向外部平台傳送訊息。
+        高風險內容會回傳風險標記並要求人工確認。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message:
+                  type: string
+                  maxLength: 6000
+                history:
+                  type: array
+                  maxItems: 12
+                  items:
+                    type: object
+                    required: [role, content]
+                    properties:
+                      role:
+                        type: string
+                        enum: [user, assistant]
+                      content:
+                        type: string
+                        maxLength: 3000
+      responses:
+        "200":
+          description: GPT 助理回覆與風險標記
+        "401":
+          description: API 金鑰無效
+        "503":
+          description: AI 服務暫時不可用
   /v1/reply:
     post:
       operationId: draftMessageReply
