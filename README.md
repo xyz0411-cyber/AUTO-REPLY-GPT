@@ -8,6 +8,7 @@
 - GitHub：<https://github.com/xyz0411-cyber/AUTO-REPLY-GPT>
 
 ## GPT 內建聊天助理（v0.5.0）
+完整操作及隱私說明：`docs/GPT-CHAT-ASSISTANT.md`。
 控制台提供 GPT 式聊天介面，透過 Cloudflare Workers AI 回覆。對話只在目前頁面記憶體暫存，重新整理即清除，不會儲存或外傳。API：`POST /v1/chat`。此功能不會讀取 ChatGPT App 的其他對話。
 
 ## 平台獨立管理（v0.5.0）
