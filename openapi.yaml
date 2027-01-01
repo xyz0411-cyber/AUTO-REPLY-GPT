@@ -23,6 +23,25 @@ paths:
       responses:
         "200":
           description: 使用者偏好
+    post:
+      operationId: updateProfile
+      summary: 儲存回覆偏好
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tone:
+                  type: string
+                  enum: [自然親切, 正式, 簡短]
+                length:
+                  type: string
+                  enum: [適中, 簡短]
+      responses:
+        "200":
+          description: 偏好已儲存
   /v1/reply:
     post:
       operationId: generateReply
@@ -55,6 +74,30 @@ paths:
           description: 草稿與風險標記
         "503":
           description: AI 服務暫時不可用
+  /v1/feedback:
+    post:
+      operationId: submitFeedback
+      summary: 在明確同意後儲存回覆修改與評價
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message_id, rating, consent]
+              properties:
+                message_id:
+                  type: string
+                rating:
+                  type: string
+                edited_reply:
+                  type: string
+                consent:
+                  type: boolean
+                  const: true
+      responses:
+        "202":
+          description: 回饋已儲存 180 天
 components:
   securitySchemes:
     BearerAuth:
