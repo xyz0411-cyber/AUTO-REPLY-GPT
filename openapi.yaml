@@ -1,0 +1,81 @@
+openapi: 3.1.0
+info:
+  title: AUTO-REPLY-GPT API
+  version: 0.1.0
+  description: 個人自動回覆代理 API。請將伺服器網址替換為實際 Cloudflare Worker 網址。
+servers:
+  - url: https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev
+security:
+  - BearerAuth: []
+paths:
+  /health:
+    get:
+      operationId: healthCheck
+      security: []
+      summary: 檢查服務狀態
+      responses:
+        "200":
+          description: 服務正常
+  /v1/profile:
+    get:
+      operationId: getProfile
+      summary: 讀取回覆偏好
+      responses:
+        "200":
+          description: 使用者偏好
+  /v1/reply:
+    post:
+      operationId: generateReply
+      summary: 根據收到的訊息產生回覆草稿
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message:
+                  type: string
+                  description: 對方傳來的訊息內容
+                context:
+                  type: string
+                  description: 對話背景
+                tone:
+                  type: string
+                  enum: [自然親切, 正式, 簡短]
+                length:
+                  type: string
+                  enum: [簡短, 適中]
+                auto_send:
+                  type: boolean
+                  default: false
+      responses:
+        "200":
+          description: 回覆草稿與風險標記
+  /v1/feedback:
+    post:
+      operationId: submitFeedback
+      summary: 儲存使用者對回覆草稿的評價
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message_id, rating]
+              properties:
+                message_id:
+                  type: string
+                rating:
+                  type: string
+                edited_reply:
+                  type: string
+      responses:
+        "202":
+          description: 已接收回饋
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
