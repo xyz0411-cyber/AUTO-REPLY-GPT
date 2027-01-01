@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AUTO-REPLY-GPT API
-  version: 0.2.0
+  version: 0.3.0
   description: 個人自動回覆草稿 API；目前不會替使用者自動傳送訊息。
 servers:
   - url: https://auto-reply-gpt.liu1060426510.workers.dev
@@ -42,6 +42,40 @@ paths:
       responses:
         "200":
           description: 偏好已儲存
+  /v1/platforms:
+    get:
+      operationId: listPlatforms
+      summary: 讀取各平台獨立管理狀態
+      responses:
+        "200":
+          description: 平台清單與安全政策
+  /v1/platforms/{platform}/settings:
+    post:
+      operationId: updatePlatformSettings
+      summary: 儲存單一平台的自動化偏好（尚未授權前不會傳送）
+      parameters:
+        - in: path
+          name: platform
+          required: true
+          schema:
+            type: string
+            enum: [instagram, discord, line, chatgpt, gmail, telegram]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+                auto_reply_requested:
+                  type: boolean
+      responses:
+        "200":
+          description: 平台偏好已儲存
+        "404":
+          description: 不支援的平台
   /v1/reply:
     post:
       operationId: generateReply
