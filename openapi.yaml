@@ -4,7 +4,7 @@ info:
   version: 0.2.0
   description: 個人自動回覆草稿 API；目前不會替使用者自動傳送訊息。
 servers:
-  - url: https://auto-reply-gpt.YOUR-SUBDOMAIN.workers.dev
+  - url: https://auto-reply-gpt.liu1060426510.workers.dev
 security:
   - BearerAuth: []
 paths:
