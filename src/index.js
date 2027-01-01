@@ -27,6 +27,17 @@ function riskCheck(text) {
   ];
   return patterns.some((p) => p.test(text));
 }
+const PLATFORM_CATALOG = [
+  { id:"instagram", name:"Instagram", category:"social", integration:"Meta Instagram Messaging API", mode:"webhook_oauth", status:"planned", note:"需要 Meta App、專業帳號及訊息權限審查。" },
+  { id:"discord", name:"Discord", category:"community", integration:"Discord Bot API", mode:"bot", status:"planned", note:"需要建立 Bot、邀請至伺服器並授予最小權限。" },
+  { id:"line", name:"LINE", category:"messaging", integration:"LINE Messaging API", mode:"webhook", status:"planned", note:"需要 LINE Official Account、Messaging API channel 與 webhook。" },
+  { id:"chatgpt", name:"ChatGPT / GPT", category:"ai", integration:"Custom GPT Actions", mode:"actions", status:"actions_api", note:"可由自訂 GPT 呼叫本服務；不能直接讀取 ChatGPT 手機 App 的其他對話。" },
+  { id:"gmail", name:"Gmail", category:"email", integration:"Gmail API", mode:"oauth", status:"reserved", note:"預留 Gmail OAuth；寄信權限需另外核准。" },
+  { id:"telegram", name:"Telegram", category:"messaging", integration:"Telegram Bot API", mode:"bot", status:"reserved", note:"預留 Telegram Bot webhook。" }
+];
+function defaultPlatformSettings(platform) {
+  return { platform, enabled:false, auto_reply_requested:true, normal_message_mode:"automatic_after_connection", high_risk_mode:"human_approval", connected:false, send_enabled:false, updated_at:null };
+}
 function fallbackDraft(message, tone, length) {
   const prefix = tone === "正式" ? "您好，" : tone === "簡短" ? "" : "嗨！";
   const suffix = length === "簡短" ? "" : "\n\n我先確認一下細節，再回覆你。";
@@ -60,12 +71,14 @@ const dashboard = `<!doctype html>
 :root{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:#172033;background:#f6f8fc}*{box-sizing:border-box}body{margin:0;padding:22px 14px 48px}.wrap{max-width:720px;margin:auto}.top{display:flex;align-items:center;gap:12px;margin:10px 0 22px}.mark{width:46px;height:46px;border-radius:15px;background:#172033;color:white;display:grid;place-items:center;font-weight:800}.sub{color:#68748a;font-size:13px}.card{background:white;border:1px solid #e4e9f1;border-radius:20px;padding:20px;margin:14px 0;box-shadow:0 8px 28px #17203308}h1{font-size:22px;margin:0}h2{font-size:16px;margin:0 0 14px}label{display:block;font-size:13px;font-weight:650;margin:14px 0 7px}input,textarea,select{width:100%;border:1px solid #d8dfeb;border-radius:12px;padding:12px;font:inherit;background:#fff;color:#172033}textarea{min-height:130px;resize:vertical}button{border:0;border-radius:12px;background:#172033;color:white;font:inherit;font-weight:700;padding:13px 17px;width:100%;margin-top:16px}button:disabled{opacity:.55}.result{white-space:pre-wrap;background:#f6f8fc;border-radius:12px;padding:14px;min-height:70px}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.note{font-size:12px;color:#68748a;line-height:1.6}.status{font-size:13px;margin-top:10px;color:#53627a}.danger{color:#a23b31}@media(max-width:480px){.row{grid-template-columns:1fr}.card{padding:16px}}
 </style></head><body><main class="wrap"><header class="top"><div class="mark">AR</div><div><h1>AUTO-REPLY-GPT</h1><div class="sub">個人自動回覆代理 · 控制台</div></div></header>
 <section class="card"><h2>安全連線</h2><label for="key">API 金鑰</label><input id="key" type="password" autocomplete="off" placeholder="貼上 Cloudflare API 金鑰"><div class="note">金鑰只暫存在此瀏覽器分頁的 sessionStorage，不會寫入程式碼或網址。</div><button id="save">連線並檢查</button><div id="status" class="status">尚未連線</div></section>
+<section class="card"><h2>平台獨立管理</h2><p class="note">每個平台分開設定。一般訊息自動回覆是你的預設意願；必須完成官方授權與 webhook 驗證後才會啟用實際收發。高風險訊息永遠保留人工確認。</p><div id="platforms" class="status">請先連線以載入平台清單。</div></section>
 <section class="card"><h2>產生回覆草稿</h2><label for="message">對方傳來的訊息</label><textarea id="message" placeholder="貼上你收到的訊息…"></textarea><label for="context">對話背景（選填）</label><textarea id="context" style="min-height:76px" placeholder="補充必要背景，不要貼上密碼或驗證碼"></textarea><div class="row"><div><label for="tone">回覆語氣</label><select id="tone"><option>自然親切</option><option>正式</option><option>簡短</option></select></div><div><label for="length">回覆長度</label><select id="length"><option>適中</option><option>簡短</option></select></div></div><button id="make">產生回覆草稿</button><label>草稿（請檢查後自行複製傳送）</label><div id="output" class="result">尚未產生草稿</div><button id="copy" style="background:#e9eef7;color:#172033">複製草稿</button><div id="risk" class="status"></div></section>
 <section class="card"><h2>自動化狀態</h2><p class="note">目前只產生草稿，不會自動傳送訊息。未接入任何社群帳號，也不會讀取 ChatGPT 對話視窗。平台串接必須另外授權官方 API，並可隨時停用。</p></section>
 </main><script>
 const $=id=>document.getElementById(id);const key=$("key"),status=$("status");key.value=sessionStorage.getItem("ar_api_key")||"";
 function auth(){return {Authorization:"Bearer "+(sessionStorage.getItem("ar_api_key")||""),"Content-Type":"application/json"}}
-$("save").onclick=async()=>{sessionStorage.setItem("ar_api_key",key.value.trim());status.textContent="正在檢查…";try{const r=await fetch("/v1/profile",{headers:auth()});if(!r.ok)throw Error("API 金鑰錯誤或服務尚未部署");status.textContent="已連線，API 驗證成功。";}catch(e){status.textContent=e.message;}};
+$("save").onclick=async()=>{sessionStorage.setItem("ar_api_key",key.value.trim());status.textContent="正在檢查…";try{const r=await fetch("/v1/profile",{headers:auth()});if(!r.ok)throw Error("API 金鑰錯誤或服務尚未部署");status.textContent="已連線，API 驗證成功。";}catch(e){status.textContent=e.message;}};loadPlatforms();
+async function loadPlatforms(){if(!sessionStorage.getItem("ar_api_key"))return;try{const r=await fetch("/v1/platforms",{headers:auth()});const data=await r.json();if(!r.ok)throw Error(data.message||"載入失敗");$("platforms").innerHTML="";for(const p of data.platforms){const card=document.createElement("div");card.style.cssText="border:1px solid #e4e9f1;border-radius:13px;padding:13px;margin:10px 0";const title=document.createElement("strong");title.textContent=p.name;const status=document.createElement("div");status.className="note";status.textContent=p.connected?"已連線":(p.id==="chatgpt"?"Actions API 可供自訂 GPT 使用；非 ChatGPT 對話讀取":"尚未連線 · "+p.note);const label=document.createElement("label");label.style.margin="10px 0 4px";const toggle=document.createElement("input");toggle.type="checkbox";toggle.style.width="auto";toggle.checked=Boolean(p.auto_reply_requested);toggle.disabled=true;label.append(toggle,document.createTextNode(" 一般訊息自動回覆（授權完成後生效）"));const risk=document.createElement("div");risk.className="note";risk.textContent="高風險訊息：必須人工確認 · 實際自動傳送："+(p.send_enabled?"已啟用":"未啟用");card.append(title,status,label,risk);$("platforms").append(card);}}catch(e){$("platforms").textContent=e.message;}}
 $("make").onclick=async()=>{const message=$("message").value.trim();if(!message){$("risk").textContent="請先輸入對方訊息。";return;}if(!sessionStorage.getItem("ar_api_key")){$("risk").textContent="請先完成安全連線。";return;}const btn=$("make");btn.disabled=true;btn.textContent="正在產生…";$("risk").textContent="";try{const r=await fetch("/v1/reply",{method:"POST",headers:auth(),body:JSON.stringify({message,context:$("context").value,tone:$("tone").value,length:$("length").value,auto_send:false})});const data=await r.json();if(!r.ok)throw Error(data.message||data.error||"請求失敗");$("output").textContent=data.draft;$("risk").textContent=data.risk_level==="high"?"高風險內容：請人工確認後再使用。":(data.model_used?"AI 草稿已產生。":"目前為備援草稿，AI 綁定尚未啟用。");}catch(e){$("risk").textContent=e.message;}finally{btn.disabled=false;btn.textContent="產生回覆草稿";}};
 $("copy").onclick=async()=>{const t=$("output").textContent;if(t&&t!=="尚未產生草稿"){await navigator.clipboard.writeText(t);$("risk").textContent="已複製草稿。";}};
 </script></body></html>`;
@@ -78,9 +91,38 @@ export default {
       "access-control-allow-headers": "authorization,content-type", "access-control-max-age": "86400"
     }});
     if (url.pathname === "/" && request.method === "GET") return new Response(dashboard, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
-    if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "AUTO-REPLY-GPT", version: "0.2.0", ai_enabled: Boolean(env.AI) });
+    if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "AUTO-REPLY-GPT", version: "0.3.0", ai_enabled: Boolean(env.AI), platform_management:true });
     if (!url.pathname.startsWith("/v1/")) return json({ error: "not_found" }, 404);
     if (!(await authorized(request, env))) return json({ error: "unauthorized", message: "請檢查 API 金鑰設定。" }, 401);
+    if (url.pathname === "/v1/platforms" && request.method === "GET") {
+      const platforms = await Promise.all(PLATFORM_CATALOG.map(async (item) => {
+        const saved = env.KV ? await env.KV.get("platform:" + item.id, "json") : null;
+        const settings = { ...defaultPlatformSettings(item.id), ...(saved || {}) };
+        return { ...item, ...settings, auto_reply_requested: settings.auto_reply_requested === true, send_enabled: false };
+      }));
+      return json({ platforms, policy: { normal_messages:"自動回覆意願；完成平台授權及正式啟用後才會傳送", high_risk_messages:"人工確認", global_send_enabled:false }, storage_enabled:Boolean(env.KV) });
+    }
+    const platformMatch = url.pathname.match(/^\\/v1\\/platforms\\/([a-z]+)\\/settings$/);
+    if (platformMatch && request.method === "POST") {
+      if (!env.KV) return json({ error:"storage_unavailable" },503);
+      const id = platformMatch[1];
+      if (!PLATFORM_CATALOG.some((p) => p.id === id)) return json({ error:"unknown_platform" },404);
+      let body;
+      try { body = await request.json(); } catch { return json({ error:"invalid_json" },400); }
+      const current = await env.KV.get("platform:" + id,"json") || defaultPlatformSettings(id);
+      const updated = {
+        ...current,
+        enabled: body.enabled === true,
+        auto_reply_requested: body.auto_reply_requested !== false,
+        normal_message_mode:"automatic_after_connection",
+        high_risk_mode:"human_approval",
+        connected: current.connected === true,
+        send_enabled:false,
+        updated_at:new Date().toISOString()
+      };
+      await env.KV.put("platform:" + id,JSON.stringify(updated),{expirationTtl:15552000});
+      return json({ ok:true, platform:updated, message:"已儲存平台偏好；完成官方授權及安全測試前不會傳送訊息。" });
+    }
     if (url.pathname === "/v1/profile" && request.method === "GET") {
       const saved = env.KV ? await env.KV.get("profile:default", "json") : null;
       return json({ profile: saved || { language: "zh-TW", tone: "自然親切", length: "適中", auto_send: false }, storage_enabled: Boolean(env.KV), notice: "目前只產生草稿，不會自動傳送。" });
