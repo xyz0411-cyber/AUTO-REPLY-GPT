@@ -81,7 +81,23 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "AUTO-REPLY-GPT", version: "0.2.0", ai_enabled: Boolean(env.AI) });
     if (!url.pathname.startsWith("/v1/")) return json({ error: "not_found" }, 404);
     if (!(await authorized(request, env))) return json({ error: "unauthorized", message: "請檢查 API 金鑰設定。" }, 401);
-    if (url.pathname === "/v1/profile" && request.method === "GET") return json({ profile: { language: "zh-TW", tone: "自然親切", length: "適中", auto_send: false }, notice: "目前只產生草稿，不會自動傳送。" });
+    if (url.pathname === "/v1/profile" && request.method === "GET") {
+      const saved = env.KV ? await env.KV.get("profile:default", "json") : null;
+      return json({ profile: saved || { language: "zh-TW", tone: "自然親切", length: "適中", auto_send: false }, storage_enabled: Boolean(env.KV), notice: "目前只產生草稿，不會自動傳送。" });
+    }
+    if (url.pathname === "/v1/profile" && request.method === "POST") {
+      if (!env.KV) return json({ error: "storage_unavailable" }, 503);
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      const profile = {
+        language: "zh-TW",
+        tone: ["自然親切","正式","簡短"].includes(body.tone) ? body.tone : "自然親切",
+        length: ["適中","簡短"].includes(body.length) ? body.length : "適中",
+        auto_send: false
+      };
+      await env.KV.put("profile:default", JSON.stringify(profile), { expirationTtl: 15552000 });
+      return json({ ok: true, profile, message: "偏好已儲存。" });
+    }
     if (url.pathname === "/v1/reply" && request.method === "POST") {
       let body;
       try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
@@ -99,7 +115,20 @@ export default {
         return json({ error: "ai_unavailable", message: "AI 服務暫時無法使用，請稍後再試。", detail: env.ENVIRONMENT === "development" ? String(error) : undefined }, 503);
       }
     }
-    if (url.pathname === "/v1/feedback" && request.method === "POST") return json({ error: "feedback_storage_not_configured", message: "目前尚未連接獨立資料庫，回饋不會被持久保存。" }, 501);
+    if (url.pathname === "/v1/feedback" && request.method === "POST") {
+      if (!env.KV) return json({ error: "storage_unavailable" }, 503);
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
+      if (body.consent !== true) return json({ error: "consent_required", message: "請明確同意儲存這筆回饋。" }, 400);
+      const messageId = safeText(body.message_id, 100);
+      const rating = safeText(body.rating, 30);
+      const editedReply = safeText(body.edited_reply, 4000);
+      if (!messageId || !rating) return json({ error: "message_id_and_rating_required" }, 400);
+      const id = crypto.randomUUID();
+      const item = { id, message_id: messageId, rating, edited_reply: editedReply, created_at: new Date().toISOString() };
+      await env.KV.put("feedback:" + id, JSON.stringify(item), { expirationTtl: 15552000 });
+      return json({ ok: true, saved: true, expires_in_days: 180, message: "回饋已儲存 180 天。" }, 202);
+    }
     return json({ error: "method_not_allowed" }, 405);
   }
 };
